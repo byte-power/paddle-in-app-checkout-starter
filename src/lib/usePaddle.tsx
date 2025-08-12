@@ -6,6 +6,13 @@ import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 
+interface PaddleConfig {
+  NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: string;
+  NEXT_PUBLIC_PADDLE_ENV: string;
+  NEXT_PUBLIC_PADDLE_PRICE_ID: string;
+  BP_SUB_ID: string;
+}
+
 /**
  * Builds an array of items for the checkout.
  * It splits the priceId by commas and creates an item for each priceId.
@@ -17,6 +24,19 @@ function buildItems(priceId: string | undefined): CheckoutOpenLineItem[] {
   return allPriceIds?.map((priceId) => ({ priceId, quantity: 1 })) || [];
 }
 
+// 从 localStorage 获取配置
+function getConfigFromStorage(): PaddleConfig | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const savedConfig = localStorage.getItem("paddle-config");
+    return savedConfig ? JSON.parse(savedConfig) : null;
+  } catch (error) {
+    console.error("Failed to parse saved config:", error);
+    return null;
+  }
+}
+
 interface UsePaddleProps {
   priceId: string | undefined;
   userEmail?: string;
@@ -24,58 +44,111 @@ interface UsePaddleProps {
   appUserId?: string;
   discountCode?: string;
   discountId?: string;
+  bpSubId?: string;
+  configVersion?: number;
 }
 
-export function usePaddle({ priceId, userEmail, appUserId, discountCode, discountId }: UsePaddleProps) {
+export function usePaddle({
+  priceId,
+  userEmail,
+  appUserId,
+  discountCode,
+  discountId,
+  bpSubId,
+  configVersion,
+}: UsePaddleProps) {
   const { forcedTheme } = useTheme();
   const router = useRouter();
   const [paddle, setPaddle] = useState<Paddle | null>(null);
   const [checkoutData, setCheckoutData] = useState<CheckoutEventsData | null>(null);
+  const [config, setConfig] = useState<PaddleConfig | null>(getConfigFromStorage());
 
   const handleCheckoutEvents = (event: CheckoutEventsData) => {
     setCheckoutData(event);
   };
 
   useEffect(() => {
-    if (!paddle?.Initialized && process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN && process.env.NEXT_PUBLIC_PADDLE_ENV) {
-      initializePaddle({
-        token: process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN,
-        environment: process.env.NEXT_PUBLIC_PADDLE_ENV as Environments,
-        eventCallback: (event) => {
-          if (event.name === "checkout.completed") {
-            router.push(`/checkout_redirect/success?txn=${event.data?.transaction_id}`);
-          }
+    // 从 localStorage 重新获取配置
+    const savedConfig = getConfigFromStorage();
+    setConfig(savedConfig);
+  }, [configVersion]); // 当 configVersion 变化时重新获取配置
 
-          if (event.data && event.name) {
-            handleCheckoutEvents(event.data);
-          }
-        },
-        checkout: {
-          settings: {
-            variant: "one-page",
-            displayMode: "inline",
-            theme: forcedTheme as Theme,
-            frameTarget: "paddle-checkout-frame",
-            frameInitialHeight: 450,
-            frameStyle: "width: 100%; background-color: transparent; border: none",
-          },
-        },
-      }).then(async (paddle) => {
-        if (paddle && priceId) {
-          setPaddle(paddle);
-          paddle.Checkout.open({
-            ...(userEmail && { customer: { email: userEmail } }),
-            ...(appUserId && { customData: { app_user_id: appUserId } }),
-            items: buildItems(priceId),
-            ...(discountCode ? { discountCode } : discountId ? { discountId } : {}),
-          });
-        }
-      });
+  useEffect(() => {
+    // 重置 Paddle 状态，强制重新初始化
+    if (configVersion !== undefined) {
+      setPaddle(null);
+      setCheckoutData(null);
     }
-  }, [paddle?.Initialized, priceId, userEmail, forcedTheme, router, appUserId, discountCode, discountId]);
+  }, [configVersion]);
+
+  useEffect(() => {
+    if (!paddle?.Initialized && config) {
+      const clientToken = config.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN;
+      const environment = config.NEXT_PUBLIC_PADDLE_ENV;
+
+      if (clientToken && environment) {
+        initializePaddle({
+          token: clientToken,
+          environment: environment as Environments,
+          eventCallback: (event) => {
+            if (event.name === "checkout.completed") {
+              router.push(`/checkout_redirect/success?txn=${event.data?.transaction_id}`);
+            }
+
+            if (event.data && event.name) {
+              handleCheckoutEvents(event.data);
+            }
+          },
+          checkout: {
+            settings: {
+              variant: "one-page",
+              displayMode: "inline",
+              theme: forcedTheme as Theme,
+              frameTarget: "paddle-checkout-frame",
+              frameInitialHeight: 450,
+              frameStyle: "width: 100%; background-color: transparent; border: none",
+            },
+          },
+        }).then(async (paddle) => {
+          if (paddle && priceId) {
+            setPaddle(paddle);
+
+            // 构建 customData
+            const customData: Record<string, string> = {};
+            if (appUserId) {
+              customData.app_user_id = appUserId;
+            }
+            if (bpSubId || config.BP_SUB_ID) {
+              customData.bp_sub_id = bpSubId || config.BP_SUB_ID;
+            }
+
+            paddle.Checkout.open({
+              ...(userEmail && { customer: { email: userEmail } }),
+              ...(Object.keys(customData).length > 0 && { customData }),
+              items: buildItems(priceId),
+              ...(discountCode ? { discountCode } : discountId ? { discountId } : {}),
+            });
+          }
+        });
+      }
+    }
+  }, [
+    paddle?.Initialized,
+    priceId,
+    userEmail,
+    forcedTheme,
+    router,
+    appUserId,
+    discountCode,
+    discountId,
+    config,
+    bpSubId,
+    configVersion,
+  ]);
 
   return {
     checkoutData,
     paddle,
+    config,
   };
 }

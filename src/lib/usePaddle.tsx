@@ -11,6 +11,7 @@ interface PaddleConfig {
   NEXT_PUBLIC_PADDLE_ENV: string;
   NEXT_PUBLIC_PADDLE_PRICE_ID: string;
   BP_SUB_ID: string;
+  BP_TX_ID: string;
 }
 
 /**
@@ -120,6 +121,9 @@ export function usePaddle({
             }
             if (bpSubId || config.BP_SUB_ID) {
               customData.bp_sub_id = bpSubId || config.BP_SUB_ID;
+            }
+            if (config.BP_TX_ID) {
+              customData.bp_tx_id = config.BP_TX_ID;
             }
 
             paddle.Checkout.open({

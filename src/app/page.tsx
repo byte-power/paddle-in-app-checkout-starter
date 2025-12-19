@@ -15,6 +15,7 @@ interface PaddleConfig {
   NEXT_PUBLIC_PADDLE_ENV: string;
   NEXT_PUBLIC_PADDLE_PRICE_ID: string;
   BP_SUB_ID: string;
+  BP_TX_ID: string;
 }
 
 function Checkout() {

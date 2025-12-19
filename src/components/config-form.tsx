@@ -7,6 +7,7 @@ interface PaddleConfig {
   NEXT_PUBLIC_PADDLE_ENV: string;
   NEXT_PUBLIC_PADDLE_PRICE_ID: string;
   BP_SUB_ID: string;
+  BP_TX_ID: string;
 }
 
 interface ConfigFormProps {
@@ -21,6 +22,7 @@ export function ConfigForm({ isOpen, onClose, onConfigSaved }: ConfigFormProps) 
     NEXT_PUBLIC_PADDLE_ENV: "sandbox",
     NEXT_PUBLIC_PADDLE_PRICE_ID: "",
     BP_SUB_ID: "",
+    BP_TX_ID: "",
   });
 
   useEffect(() => {
@@ -35,6 +37,7 @@ export function ConfigForm({ isOpen, onClose, onConfigSaved }: ConfigFormProps) 
           NEXT_PUBLIC_PADDLE_ENV: parsed.NEXT_PUBLIC_PADDLE_ENV || "sandbox",
           NEXT_PUBLIC_PADDLE_PRICE_ID: parsed.NEXT_PUBLIC_PADDLE_PRICE_ID || "",
           BP_SUB_ID: parsed.BP_SUB_ID || "",
+          BP_TX_ID: parsed.BP_TX_ID || "",
         });
       } catch (error) {
         console.error("Failed to parse saved config:", error);
@@ -44,19 +47,19 @@ export function ConfigForm({ isOpen, onClose, onConfigSaved }: ConfigFormProps) 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     // 保存到 localStorage
     localStorage.setItem("paddle-config", JSON.stringify(config));
-    
+
     // 通知父组件配置已保存
     onConfigSaved(config);
     onClose();
   };
 
   const handleInputChange = (key: keyof PaddleConfig, value: string) => {
-    setConfig(prev => ({
+    setConfig((prev) => ({
       ...prev,
-      [key]: value
+      [key]: value,
     }));
   };
 
@@ -68,14 +71,11 @@ export function ConfigForm({ isOpen, onClose, onConfigSaved }: ConfigFormProps) 
         <div className="p-6">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-2xl font-bold">Paddle Config</h2>
-            <button
-              onClick={onClose}
-              className="text-muted-foreground hover:text-foreground text-2xl"
-            >
+            <button onClick={onClose} className="text-muted-foreground hover:text-foreground text-2xl">
               ×
             </button>
           </div>
-          
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label htmlFor="clientToken" className="block text-sm font-medium mb-2">
@@ -133,7 +133,20 @@ export function ConfigForm({ isOpen, onClose, onConfigSaved }: ConfigFormProps) 
                 onChange={(e) => handleInputChange("BP_SUB_ID", e.target.value)}
                 className="w-full px-3 py-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
                 placeholder="输入你的 BP Sub ID"
-                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="bpTxId" className="block text-sm font-medium mb-2">
+                BP Transaction ID
+              </label>
+              <input
+                id="bpTxId"
+                type="text"
+                value={config.BP_TX_ID}
+                onChange={(e) => handleInputChange("BP_TX_ID", e.target.value)}
+                className="w-full px-3 py-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
+                placeholder="输入你的 BP Transaction ID"
               />
             </div>
 
